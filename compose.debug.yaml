@@ -1,0 +1,51 @@
+﻿name: microservices-projects
+services:
+  mongo:
+    environment:
+      MONGO_INITDB_ROOT_PASSWORD: example
+      MONGO_INITDB_ROOT_USERNAME: root
+    image: mongo:6
+    networks:
+      ms-net: null
+    ports:
+      - mode: ingress
+        target: 27017
+        published: "27017"
+        protocol: tcp
+    volumes:
+      - type: volume
+        source: mongo-data
+        target: /data/db
+        volume: {}
+  orders-service:
+    build:
+      context: C:\Users\AYAT LAPTOP POINT\Desktop\Microservices-Projects\orders-service
+      dockerfile: Dockerfile
+    container_name: orders-service
+    depends_on:
+      mongo:
+        condition: service_started
+        required: true
+    environment:
+      MONGODB_URI: mongodb://root:example@mongo:27017/ordersdb?authSource=admin
+      PORT: "3005"
+    networks:
+      ms-net: null
+    ports:
+      - mode: ingress
+        target: 3005
+        published: "3005"
+        protocol: tcp
+    volumes:
+      - type: bind
+        source: C:\Users\AYAT LAPTOP POINT\Desktop\Microservices-Projects\orders-service\src
+        target: /usr/src/app/src
+        read_only: true
+        bind:
+          create_host_path: true
+networks:
+  ms-net:
+    name: microservices-projects_ms-net
+volumes:
+  mongo-data:
+    name: microservices-projects_mongo-data

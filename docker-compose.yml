@@ -1,0 +1,107 @@
+version: '3.8'
+
+services:
+  # ====================================
+  # 1. MongoDB Service (The Database)
+  # ====================================
+  mongodb:
+    image: mongo:latest
+    container_name: mongodb_container
+    ports:
+      # FIX: Changed Host Port from 27017 to 27018 to resolve "port already allocated" error
+      # Internal port remains 27017.
+      - "27018:27017"
+    environment:
+      # FIX: Defines the root user/password for authentication
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: example 
+    volumes:
+      - mongo_data:/data/db # Persistent storage for data
+    networks:
+      - microservice-network
+
+  # ====================================
+  # 2. Orders Service (Connects to MongoDB)
+  # ====================================
+  orders-service:
+    build:
+      # FIX: Context path matches your folder name (orders-service)
+      context: ./orders-service 
+    container_name: orders_service_container
+    ports:
+      - "3003:3003"
+    environment:
+      # Ensures the service uses the correct credentials and hostname ('mongodb')
+      DB_USER: root
+      DB_PASSWORD: example
+    depends_on:
+      - mongodb # Waits for MongoDB to start
+    networks:
+      - microservice-network
+
+  # ====================================
+  # 3. Products Service
+  # ====================================
+  products-service:
+    build:
+      context: ./products-service
+    container_name: products_service_container
+    ports:
+      - "3001:3001"
+    networks:
+      - microservice-network
+  
+  # ====================================
+  # 4. Users Service
+  # ====================================
+  users-service:
+    build:
+      context: ./users-service
+    container_name: users_service_container
+    ports:
+      - "3002:3002"
+    networks:
+      - microservice-network
+
+  # ====================================
+  # 5. Auth Service (Your existing service)
+  # ====================================
+  auth-service:
+    build:
+      context: ./auth-service
+    container_name: auth_service_container
+    ports:
+      - "3004:3004"
+    networks:
+      - microservice-network
+
+  # ====================================
+  # 6. API Gateway (The Entry Point)
+  # ====================================
+  api-gateway:
+    build:
+      context: ./api-gateway
+    container_name: api_gateway_container
+    ports:
+      - "8080:8080" # Exposed to the host machine
+    depends_on:
+      # Wait for all services it routes to
+      - orders-service
+      - products-service
+      - users-service
+      - auth-service
+    networks:
+      - microservice-network
+
+# ====================================
+# DEFINITIONS (CRITICAL FIX)
+# ====================================
+
+# FIX: Defines the 'microservice-network' that was previously referenced but missing
+networks:
+  microservice-network:
+    driver: bridge # Standard Docker network type for inter-container communication
+
+# Defines a volume for persistent MongoDB storage
+volumes:
+  mongo_data:
